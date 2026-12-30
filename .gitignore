@@ -1,0 +1,31 @@
+# 빌드 결과와 의존성
+target/
+node_modules/
+dist/
+
+# 환경변수 파일 (값 없는 예시만 커밋한다)
+.env*
+!.env.example
+
+# DB (-wal, -shm, -journal 포함)
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# 개인 데이터: 카카오톡 내보내기, 백업
+/local/
+*[Kk]akao[Tt]alk*.txt
+*[Kk]akao[Tt]alk*.csv
+*[Kk]akao[Tt]alk*.zip
+*카카오톡*.txt
+*카카오톡*.csv
+*카카오톡*.zip
+*.bak
+*.backup
+
+# OS와 로그
+.DS_Store
+*.log

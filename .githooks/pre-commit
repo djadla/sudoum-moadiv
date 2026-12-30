@@ -1,0 +1,132 @@
+#!/bin/bash
+# 스테이징한 변경에 비밀값, 계좌번호, 개인 데이터 파일이 있으면 커밋을 막는다.
+# 찾은 값은 출력하지 않고 파일과 줄 번호만 보여 준다.
+# 검사 자체가 실패해도 커밋을 막는다.
+
+set -u
+export LC_ALL=C
+shopt -s nocasematch
+
+list=$(mktemp) || exit 1
+patch=$(mktemp) || exit 1
+trap 'rm -f "$list" "$patch"' EXIT
+
+stop() {
+  echo "커밋 전 검사를 실행하지 못해 커밋을 막았다: $1" >&2
+  exit 1
+}
+
+found=0
+report() {
+  echo "  $1: $2" >&2
+  found=1
+}
+
+# 추가된 줄만 검사한다. 출력 형식은 "줄번호: 종류"이다.
+scan='
+function hit(kind) { print line ": " kind }
+
+# 하이픈으로 나뉜 10~14자리 숫자. 0000으로 시작하면 가상 값으로 본다.
+function has_account(text,   part, digits, before, after) {
+  while (match(text, /[0-9]+(-[0-9]+)+/)) {
+    part = substr(text, RSTART, RLENGTH)
+    before = RSTART > 1 ? substr(text, RSTART - 1, 1) : ""
+    after = substr(text, RSTART + RLENGTH, 1)
+    text = substr(text, RSTART + RLENGTH)
+    digits = part
+    gsub(/-/, "", digits)
+    if (before ~ /[A-Za-z0-9]/ || after ~ /[A-Za-z0-9]/) continue
+    if (length(digits) < 10 || length(digits) > 14) continue
+    if (digits ~ /^0000/) continue
+    return 1
+  }
+  return 0
+}
+
+function has_known_key(text) {
+  return text ~ /(^|[^A-Za-z0-9])(AKIA|ASIA)[0-9A-Z]{16}/ ||
+         text ~ /(^|[^A-Za-z0-9])gh[opusr]_[A-Za-z0-9]{30}/ ||
+         text ~ /(^|[^A-Za-z0-9])github_pat_[A-Za-z0-9_]{30}/ ||
+         text ~ /(^|[^A-Za-z0-9])glpat-[A-Za-z0-9_-]{20}/ ||
+         text ~ /(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20}/ ||
+         text ~ /(^|[^A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10}/ ||
+         text ~ /(^|[^A-Za-z0-9])AIza[A-Za-z0-9_-]{35}/
+}
+
+# 키 이름에 16자 이상의 값을 대입한 모양. 숫자가 없는 값은 식별자로 본다.
+function has_assigned_key(text,   value) {
+  text = tolower(text)
+  while (match(text, /((api|app|access|private|secret)[_-]?key|secret|token|password|passwd)["\047]?[ \t]*[:=][ \t]*["\047]?[a-z0-9+\/_=.-]{16,}/)) {
+    value = substr(text, RSTART, RLENGTH)
+    text = substr(text, RSTART + RLENGTH)
+    sub(/^[^:=]*[:=]/, "", value)
+    if (value ~ /[0-9]/) return 1
+  }
+  return 0
+}
+
+/^@@ / {
+  start = $3
+  sub(/^\+/, "", start)
+  sub(/,.*/, "", start)
+  line = start - 1
+  inside = 1
+  next
+}
+!inside || !/^\+/ { next }
+{
+  line++
+  text = substr($0, 2)
+  if (text ~ /-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY/) hit("개인키")
+  if (has_known_key(text) || has_assigned_key(text)) hit("API 키 모양")
+  if (has_account(text)) hit("계좌번호 모양")
+}
+'
+
+git diff --cached --name-only --no-renames --diff-filter=d -z > "$list" ||
+  stop "변경 목록을 읽을 수 없다"
+
+while IFS= read -r -d '' path; do
+  name=${path##*/}
+  shown=$path
+
+  # 경로에 계좌번호 모양이 있으면 숫자를 가리고 보여 준다.
+  result=$(printf '@@ -0,0 +1 @@\n+%s\n' "$path" | awk "$scan") || stop "경로 검사 오류"
+  if [ -n "$result" ]; then
+    shown="(이름을 가린 파일) ${path//[0-9]/#}"
+    [[ $result == *"API 키"* ]] && shown="(이름에 키 모양이 있는 파일)"
+    report "$shown" "파일 이름에 비밀값 또는 계좌번호 모양"
+  fi
+
+  case $name in
+    .env.example) ;;
+    .env*) report "$shown" "환경변수 파일" ;;
+    *.db | *.db-* | *.sqlite | *.sqlite-* | *.sqlite3 | *.sqlite3-*)
+      report "$shown" "DB 파일" ;;
+    *kakaotalk*.txt | *kakaotalk*.csv | *kakaotalk*.zip | \
+    *카카오톡*.txt | *카카오톡*.csv | *카카오톡*.zip)
+      report "$shown" "카카오톡 내보내기 파일" ;;
+    *.p12 | *.pfx | *.key | id_rsa | id_ecdsa | id_ed25519)
+      report "$shown" "개인키 파일" ;;
+  esac
+  case $path in
+    local/*) report "$shown" "개인 데이터 폴더의 파일" ;;
+  esac
+
+  git --literal-pathspecs diff --cached --unified=0 --inter-hunk-context=0 \
+    --no-renames --no-color --no-ext-diff --no-textconv --text \
+    -- "$path" > "$patch" || stop "변경 내용을 읽을 수 없다"
+  result=$(awk "$scan" "$patch") || stop "내용 검사 오류"
+  if [ -n "$result" ]; then
+    while IFS= read -r row; do
+      report "$shown" "$row"
+    done <<< "$result"
+  fi
+done < "$list"
+
+if [ "$found" -ne 0 ]; then
+  echo "위 항목 때문에 커밋을 막았다. 값을 지우거나 파일을 스테이징에서 뺀 뒤 다시 커밋한다." >&2
+  echo "가상 계좌번호는 0000으로 시작하게 쓴다." >&2
+  exit 1
+fi
+exit 0

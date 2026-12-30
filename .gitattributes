@@ -1,0 +1,6 @@
+# 줄바꿈은 LF로 통일한다
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
