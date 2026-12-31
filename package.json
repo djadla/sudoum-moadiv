@@ -1,0 +1,29 @@
+{
+  "name": "sudoum-moadiv",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "tauri": "tauri",
+    "build:web": "pnpm --filter @moadiv/frontend build",
+    "typecheck": "pnpm --filter @moadiv/frontend typecheck",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test:web": "pnpm --filter @moadiv/frontend test",
+    "test": "pnpm test:web && cargo test --workspace",
+    "types:generate": "cargo test -p moadiv 화면_타입을_다시_만든다 -- --ignored",
+    "types:check": "cargo test -p moadiv 커밋된_화면_타입이_rust_타입과_같다",
+    "check:web": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test:web && pnpm build:web",
+    "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+    "check": "pnpm check:web && pnpm check:rust"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

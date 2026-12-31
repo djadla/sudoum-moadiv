@@ -2,14 +2,45 @@
 
 배당을 내 PC에서만 관리하는 데스크톱 앱이다. Wealthfolio 배당 애드온을 대체하려고 만든다. Tauri v2와 Rust, React와 TypeScript를 쓴다.
 
-**아직 실행할 앱이 없다.** 지금은 작업 규칙과 기본 설정만 있다. 작업 규칙은 [AGENTS.md](AGENTS.md)에 있다.
+**아직 배당 기능이 없다.** 지금은 앱 이름과 버전만 보이는 빈 창이 뜬다. 작업 규칙은 [AGENTS.md](AGENTS.md), 설계 문서는 [docs/](docs/README.md)에 있다.
 
 ## 필요한 도구
 
 | 도구 | 버전 | 고정한 파일 |
 | --- | --- | --- |
 | Node.js | 26.15.1 | `.nvmrc` |
+| pnpm | 12.30.1 | `package.json`의 `packageManager` |
 | Rust | 1.99.1 (rustfmt, clippy 포함) | `rust-toolchain.toml` |
+
+macOS에서는 Xcode Command Line Tools도 필요하다. 지금까지 macOS(Apple Silicon)에서만 실행해 봤다.
+
+## 실행과 검사
+
+저장소 루트에서 실행한다. 처음 한 번은 `pnpm install`로 화면 의존성을 설치한다. Rust 의존성은 처음 빌드할 때 받는다.
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `pnpm dev` | 앱을 개발 모드로 실행한다 |
+| `pnpm check` | 아래 두 검사를 모두 실행한다 |
+| `pnpm check:web` | 화면 타입 검사, oxlint, 형식 검사, 테스트, 빌드 |
+| `pnpm check:rust` | `cargo fmt` 검사, clippy(경고도 실패), 테스트 |
+| `pnpm test` | 화면과 Rust 테스트만 실행한다 |
+| `pnpm format` | 화면 코드와 JSON 형식을 맞춘다. Rust는 `cargo fmt --all` |
+| `pnpm types:generate` | Rust 타입에서 화면 타입을 다시 만든다 |
+| `pnpm types:check` | 커밋된 화면 타입이 최신인지 확인한다. `cargo test`에도 들어 있다 |
+
+## 폴더 구조
+
+```text
+apps/frontend/   React 화면
+  src/api/       Rust 명령 호출. generated/는 자동으로 만든 타입
+apps/tauri/      앱 창과 화면이 부르는 명령
+  capabilities/  화면에 허용한 명령
+crates/core/     배당 규칙과 저장소 (패키지 이름 moadiv-core)
+docs/            설계 문서
+```
+
+의존은 `apps/frontend` → `apps/tauri` → `crates/core` 한 방향이다. core는 Tauri와 화면을 모른다. 이유는 [ADR-002](docs/adr/ADR-002-folder-structure-and-core-boundary.md)에 있다.
 
 ## 커밋 전 검사 켜기
 

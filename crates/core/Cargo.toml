@@ -1,0 +1,15 @@
+[package]
+name = "moadiv-core"
+description = "moadiv의 배당 규칙과 저장소. Tauri와 화면을 모른다."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+diesel = { version = "2.4.1", features = ["sqlite"] }
+# SQLite를 함께 컴파일해 OS에 깔린 버전에 기대지 않는다. 버전 범위는 diesel이 정한다.
+libsqlite3-sys = { version = "0.40.0", features = ["bundled"] }
+thiserror.workspace = true

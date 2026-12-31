@@ -51,3 +51,13 @@
 - 이 저장소는 공개 저장소이며 코드 전체가 `AGPL-3.0-only`다. 전문은 [LICENSE](LICENSE)에 있다.
 - 의존성은 AGPL-3.0과 함께 쓸 수 있는 라이선스만 추가한다. 추가하기 전에 라이선스를 확인하고, 불분명하면 오너에게 묻는다.
 - 라이선스가 같아도 wealthfolio 코드를 복사하지 않는 규칙(2절)은 그대로다.
+
+## 8. 구조와 검사
+
+- 폴더 구조와 전체 명령은 [README](README.md), 설계 문서와 쓰는 기준은 [docs/README.md](docs/README.md)에 있다.
+- 의존은 `apps/frontend` → `apps/tauri` → `crates/core` 한 방향이다. `moadiv-core`에 `tauri`를 넣지 않는다.
+- SQLite와 Diesel은 `crates/core`의 `store`에서만 쓴다. Diesel 타입을 밖으로 내보내지 않는다.
+- 화면은 `src/api`를 거쳐서만 명령을 부른다. 명령은 `Result<값, CommandError>`를 돌려준다.
+- 명령을 추가하면 `apps/tauri/build.rs`와 `apps/tauri/capabilities/main.json`에도 추가한다. 권한은 필요한 것만 하나씩 연다.
+- `apps/frontend/src/api/generated`는 직접 고치지 않는다. 화면에 넘길 새 타입은 `apps/tauri/src/generated_types.rs`에 추가하고, Rust 타입을 바꾸면 `pnpm types:generate`를 실행한다.
+- 작업을 마치기 전에 `pnpm check`를 실행한다.

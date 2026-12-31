@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["apps/tauri", "crates/core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "AGPL-3.0-only"
+repository = "https://github.com/djadla/sudoum-moadiv"
+publish = false
+
+[workspace.dependencies]
+moadiv-core = { path = "crates/core" }
+thiserror = "2.0.28"
